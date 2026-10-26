@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """metal2vk spike test driver. Run on the GPU host (one small pilot submit, then a timed batch under 20 s).
-Usage: m2v-test.py OUTDIR RUNNER SPVDIR [case ...]   cases: activation softmax gemm tilematmul_rt tilematmul_h tilematmul packed_uint3
+Usage: m2v-test.py OUTDIR RUNNER SPVDIR [case ...]   cases: activation softmax gemm tilematmul_rt tilematmul_h tilematmul packed_uint3 aggregate_select
 Prints one PASS/FAIL line per result and a summary; exits 1 on a failure, 2 on an unknown case. results.json has one entry per
 result, each with a boolean ok.
 Writes OUTDIR/results.json. CPU reference is numpy float64 -> float32/16 compare."""
@@ -8,7 +8,7 @@ import json, subprocess, sys, os, struct, time
 import numpy as np
 
 out, runner, spvdir = sys.argv[1:4]
-ALL = ["activation", "softmax", "gemm", "tilematmul_rt", "tilematmul_h", "tilematmul", "packed_uint3"]
+ALL = ["activation", "softmax", "gemm", "tilematmul_rt", "tilematmul_h", "tilematmul", "packed_uint3", "aggregate_select"]
 cases = sys.argv[4:] or ["activation", "softmax", "tilematmul"]
 bad = [c for c in cases if c not in ALL]
 if bad:
@@ -20,7 +20,7 @@ rng = np.random.default_rng(7)
 res = {}
 
 
-LOCAL = {"activation": "256 1 1", "softmax": "256 1 1", "tile_matmul": "32 1 1", "gemm_f32_t8x": "32 1 1", "gemm_f32_t32x": "32 2 2",
+LOCAL = {"select_": "32 1 1", "activation": "256 1 1", "softmax": "256 1 1", "tile_matmul": "32 1 1", "gemm_f32_t8x": "32 1 1", "gemm_f32_t32x": "32 2 2",
          "gemm_f32_t64x": "32 2 2", "packed_uint3_stride12": "64 1 1"}
 
 
@@ -212,6 +212,33 @@ for case in cases:
                 got = np.fromfile(os.path.join(out, "p3_res.bin"), np.uint32)
                 ref = np.concatenate([src[1:7], np.array([12, 4], np.uint32)])
                 res["packed_uint3"] = {"ok": bool(np.array_equal(got, ref)), "got": got.tolist(), "expected": ref.tolist()}
+        elif case == "aggregate_select":
+            # cases/aggregate_select.metal, each entry via m2v-compile --name into SPVDIR. Pure selection, so results are exact.
+            # select_aggregate fails on a clspv built before the src == src_gep guard in
+            # clspv-patches/apply-implicit-casts-lossless-merge.py (see the case file).
+            st = np.zeros((8, 4), np.float32)
+            st[:, 0], st[:, 1] = rng.standard_normal(8), np.arange(8) * 10 + 5
+            st[:, 2], st[:, 3] = rng.standard_normal(8) - 3, rng.random(8) + 1
+            for entry in ("select_control", "select_scalar", "select_aggregate"):
+                spv = os.path.join(spvdir, entry + ".spv")
+                res[entry] = None
+                for g in (1, 2, 5):
+                    resf = os.path.join(out, f"{entry}_res.bin")
+                    if os.path.exists(resf):
+                        os.remove(resf)
+                    a, b = st[g], st[g + 1]
+                    ref = a if entry == "select_control" or a[0] > b[0] else b
+                    t, err = run(spv, entry, (1, 1, 1),
+                                 [w("as_in.bin", st), w("as_out.bin", np.zeros(4, np.float32)), w("as_g.bin", np.array([g], np.uint32))],
+                                 struct.pack("<4I", 0, 0, 0, 0), 1, dump=f"1:{resf}")
+                    if t is None:
+                        res[entry] = {"error": runner_error(spv, err)}
+                        break
+                    got = np.fromfile(resf, np.float32)
+                    if not np.array_equal(got, ref):  # report the first wrong g
+                        res[entry] = {"ok": False, "g": g, "got": got.tolist(), "expected": ref.tolist()}
+                        break
+                res[entry] = res[entry] or {"ok": True}  # only after every g matched
         elif case == "tilematmul":
             for M in (256, 1024):
                 N = K = M
@@ -239,7 +266,8 @@ for k, v in res.items():
     num = next((f"{n}={v[n]:.3g}" for n in KEY if v.get(n) is not None), "")
     print(f"{'PASS' if v['ok'] else 'FAIL'} {k} {num}".rstrip())
     if not v["ok"]:
-        print("  " + (v["error"] if "error" in v else f"expected {v['expected']} got {v['got']}" if "got" in v else "result differs from the reference")
+        at = f"g={v['g']}: " if "g" in v else ""
+        print("  " + (v["error"] if "error" in v else f"{at}expected {v['expected']} got {v['got']}" if "got" in v else "result differs from the reference")
               + f"  (details: {os.path.join(out, 'results.json')})")
 failed = sum(not v["ok"] for v in res.values())
 print(f"{len(res) - failed} passed, {failed} failed in {time.time() - T0:.1f} s")

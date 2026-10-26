@@ -262,8 +262,8 @@ generated mlx-style kernels: a plain kernel, a template kernel with two `host_na
 `tensor<` refusal and a syntax error. It checks the JSON shape, the exit codes, cache hit after miss, the
 per-key lock under two concurrent invocations, that failures leave the output directory empty, and that every
 produced module is byte-identical to what `sweep/m2v_sweep.py --dir` compiles for the same entry. It also covers
-`--native-builtins` (separate cache entries, hits, recorded choice, rejection, precedence over the environment)
-and `packed_uint3` layout (`cases/packed_uint3_stride12.metal`). CI runs it in
+`--native-builtins` (separate cache entries, hits, recorded choice, rejection, precedence over the environment),
+`packed_uint3` layout (`cases/packed_uint3_stride12.metal`) and the struct `?:` address-space error. CI runs it in
 the sweep job. With `M2V_SIBLING_ROOT` pointing at a TensorFold-layout checkout whose `zig/kernels/metal` holds
 the 32 sibling kernels, it also runs the sibling parity block: 30 must compile, the `dextents` kernel must exit 3,
 the invalid `wide_partial` module must exit 5, and every module must be byte-identical to the sweep's; it also
@@ -274,7 +274,9 @@ the GPU host with `m2v-run` built (`cc -O2 m2v-run.c -lvulkan -o m2v-run`) and `
 
 ```
 python3 tools/m2v-compile --msl cases/packed_uint3_stride12.metal --out out/cases
-python3 m2v-test.py results ./m2v-run out/cases packed_uint3
+for e in select_control select_scalar select_aggregate; do python3 tools/m2v-compile --msl cases/aggregate_select.metal --name $e --out out/cases; done
+python3 m2v-test.py results ./m2v-run out/cases packed_uint3 aggregate_select
 ```
 
-It prints one PASS or FAIL line per result and exits 1 on any failure.
+It prints one PASS or FAIL line per result and exits 1 on any failure. `select_aggregate` fails on a clspv built
+before the v2 guard in `clspv-patches/apply-implicit-casts-lossless-merge.py`.

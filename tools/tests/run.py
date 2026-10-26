@@ -121,6 +121,24 @@ kernel void fma_case(device const float* in [[buffer(0)]],
 }
 """
 
+# `?:` between a threadgroup struct and a private struct: C++ for OpenCL rejects mixed address spaces. A compile-time
+# failure, distinct from the silent wrong result of cases/aggregate_select.metal (that one compiles).
+TERNARY = """\
+#include <metal_stdlib>
+using namespace metal;
+struct State { float best; uint index; };
+kernel void struct_ternary(device float* out [[buffer(0)]], uint lane [[thread_index_in_threadgroup]]) {
+  threadgroup State partial[32];
+  partial[lane] = State{float(lane), lane};
+  threadgroup_barrier(mem_flags::mem_threadgroup);
+  State state;
+%s
+  out[lane] = state.best + float(state.index);
+}
+"""
+TERNARY_SELECT = "  state = lane < 17u ? partial[lane] : State{-1.0f, 99u};"
+TERNARY_ASSIGN = "  if (lane < 17u) { state = partial[lane]; } else { state = State{-1.0f, 99u}; }"
+
 fails = 0
 
 
@@ -333,6 +351,20 @@ def main():
         (src / "packed_wrong.metal").write_text(packed.replace("sizeof(packed_uint3) == 12", "sizeof(packed_uint3) == 16"))
         rc, so, se, line = run(src / "packed_wrong.metal", root / "packed_wrong_out", cache)
         check(rc == 4 and "packed_uint3 layout" in se, f"a wrong packed_uint3 size assertion fails the compile ({rc})")
+
+        # address-space ?: on structs: the select form is a known compile error, explicit assignment compiles
+        (src / "ternary_select.metal").write_text(TERNARY % TERNARY_SELECT)
+        (src / "ternary_assign.metal").write_text(TERNARY % TERNARY_ASSIGN)
+        rc, so, se, line = run(src / "ternary_select.metal", root / "tern_out", cache)
+        check(rc == 4 and "incompatible operand types" in se, f"struct ?: across address spaces fails to compile ({rc})")
+        rc, so, se, line = run(src / "ternary_assign.metal", root / "tern_out", cache)
+        check(rc == 0, "the same choice as explicit assignment compiles")
+
+        # cases/aggregate_select.metal: all three entries compile; the numerical check needs a GPU (m2v-test.py aggregate_select)
+        (src / "aggregate_select.metal").write_text((REPO / "cases" / "aggregate_select.metal").read_text())
+        for entry in ("select_control", "select_aggregate", "select_scalar"):
+            rc, so, se, line = run(src / "aggregate_select.metal", out, cache, name=entry)
+            check(rc == 0 and line.get("name") == entry, f"aggregate_select case compiles: {entry}")
 
         # two concurrent invocations of one cold key: both succeed, one cache entry
         (src / "plain.metal").write_text(PLAIN)
