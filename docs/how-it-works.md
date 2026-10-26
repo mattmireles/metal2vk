@@ -54,7 +54,8 @@ include/
   MetalPerformancePrimitives/  Metal 4 tensor operations (mpp::tensor_ops, matmul2d) emulated with the cooperative matrix path
                                and plain loops
   metal_simdgroup, metal_atomic, ...   umbrella headers that forward to metal_stdlib (make-header-stubs.sh)
-cases/        one wrapper per translated kernel: includes the .metal file, declares the OpenCL entry
+cases/        *.cl: one wrapper per reference kernel (includes the .metal file, declares the OpenCL entry; compile.sh);
+              *.metal: standalone regression kernels for m2v-compile and m2v-test.py (docs/m2v-compile.md, Tests)
 probes/       small experiments (cooperative matrix lane layout, noinline behaviour)
 sweep/        the bulk driver, the IR rewrites, the coverage gate and the run stage
 host/         a host layer that gives Metal-style host code (buffers, queues, pipelines) on Vulkan; see host/DESIGN.md

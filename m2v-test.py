@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """metal2vk spike test driver. Run on the GPU host (one small pilot submit, then a timed batch under 20 s).
-Usage: m2v-test.py OUTDIR RUNNER SPVDIR [case ...]   cases: activation softmax gemm tilematmul_rt tilematmul_h tilematmul
+Usage: m2v-test.py OUTDIR RUNNER SPVDIR [case ...]   cases: activation softmax gemm tilematmul_rt tilematmul_h tilematmul packed_uint3
 Prints one PASS/FAIL line per result and a summary; exits 1 on a failure, 2 on an unknown case. results.json has one entry per
 result, each with a boolean ok.
 Writes OUTDIR/results.json. CPU reference is numpy float64 -> float32/16 compare."""
@@ -8,7 +8,7 @@ import json, subprocess, sys, os, struct, time
 import numpy as np
 
 out, runner, spvdir = sys.argv[1:4]
-ALL = ["activation", "softmax", "gemm", "tilematmul_rt", "tilematmul_h", "tilematmul"]
+ALL = ["activation", "softmax", "gemm", "tilematmul_rt", "tilematmul_h", "tilematmul", "packed_uint3"]
 cases = sys.argv[4:] or ["activation", "softmax", "tilematmul"]
 bad = [c for c in cases if c not in ALL]
 if bad:
@@ -21,7 +21,7 @@ res = {}
 
 
 LOCAL = {"activation": "256 1 1", "softmax": "256 1 1", "tile_matmul": "32 1 1", "gemm_f32_t8x": "32 1 1", "gemm_f32_t32x": "32 2 2",
-         "gemm_f32_t64x": "32 2 2"}
+         "gemm_f32_t64x": "32 2 2", "packed_uint3_stride12": "64 1 1"}
 
 
 _SEEN = set()
@@ -65,6 +65,12 @@ def timed(spv, entry, grid, bufs, push=None):
     per = max(ts_per, wall_per) if iters < 50 else wall_per
     return per, (f"iters={iters} est_submit_s={iters * wall1 / 1e6:.2f} actual_submit_s={wall_total / 1e6:.2f} "
                  f"ts_per_us={ts_per:.2f} wall_per_us={wall_per:.2f}")
+
+
+def runner_error(spv, err):
+    """One line naming the module: the runner's last stderr line, prefixed with the SPV path unless it already names it."""
+    last = (err or "runner failed").splitlines()[-1]
+    return last if spv in last else f"{spv}: {last}"
 
 
 def w(name, arr):
@@ -191,6 +197,21 @@ for case in cases:
                     err = float(np.max(np.abs(got - ref)) / (np.max(np.abs(ref)) + 1e-9))
                     res[f"{name}_{M}"] = {"M": M, "max_rel_err": err, "tol": 1e-5, "ok": bool(err < 1e-5), "us": t, "info": info,
                                           "GFLOPs": (None if t is None else 2.0 * M * N * K / (t * 1e3))}
+        elif case == "packed_uint3":
+            # cases/packed_uint3_stride12.metal via m2v-compile into SPVDIR: two adjacent 12-byte triples from byte offset 4
+            src = rng.integers(0, 1 << 32, 8, dtype=np.uint32)
+            if os.path.exists(os.path.join(out, "p3_res.bin")):
+                os.remove(os.path.join(out, "p3_res.bin"))  # a failed run must not leave a previous result to compare
+            spv = os.path.join(spvdir, "packed_uint3_stride12.spv")
+            t, err = run(spv, "packed_uint3_stride12", (1, 1, 1),
+                         [w("p3_src.bin", src), w("p3_out.bin", np.zeros(8, np.uint32))], struct.pack("<4I", 0, 0, 0, 0), 1,
+                         dump=f"1:{os.path.join(out, 'p3_res.bin')}")
+            if t is None:
+                res["packed_uint3"] = {"error": runner_error(spv, err)}
+            else:
+                got = np.fromfile(os.path.join(out, "p3_res.bin"), np.uint32)
+                ref = np.concatenate([src[1:7], np.array([12, 4], np.uint32)])
+                res["packed_uint3"] = {"ok": bool(np.array_equal(got, ref)), "got": got.tolist(), "expected": ref.tolist()}
         elif case == "tilematmul":
             for M in (256, 1024):
                 N = K = M
