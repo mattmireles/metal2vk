@@ -6,7 +6,7 @@ This is the public FP32 `precise::rsqrt(float)` change in the isolated metal2vk 
 
 `include/metal_stdlib` replaces the body of `precise::rsqrt(float)`. Unqualified `rsqrt` and `fast::rsqrt` are the same lines as the base. There is no clspv patch and no Mesa patch. The Qween decoder file that contains `q6d_norm_rsqrt` is not edited here.
 
-Two patch files, against metal2vk `13fff0e` plus the untracked harness files:
+Two patch files. The patches apply to metal2vk `13fff0e` alone:
 
 | Patch | sha256 |
 | --- | --- |
@@ -71,7 +71,7 @@ Public bits only. Generator `m2v_rsqrt_corpus.py`, seed `0x124`, xorshift32 shif
 | `cases/precise_rsqrt/inputs.u32le.bin` | `edbe35de041df17ba4d4a5c183b872c2710a023250ea2e352b6cd21676d40bdc` |
 | Irvine `native.safe_msl30.out.u32le.bin` | `104d7c9bdd0881ee6e47d401d7defaa35e6d9d5b5506eab14b92fd2958547e4c` |
 
-The digest `edbe35de…` is the 8,391 scored input words. The Irvine file and the device buffer are 8,448 words: those inputs plus 57 lanes of `0x3F800000`. The 8,448-word Irvine file hashes to `104d7c9b…`. Those two digests are different byte strings and are not interchangeable.
+The digest `edbe35de…` is the 8,391 scored input words. The Irvine file and the device buffer are 8,448 words: those inputs plus 57 lanes of `0x3F800000`. The 8,448-word Irvine file hashes to `104d7c9b…`. Those two digests are different byte strings and are not interchangeable. `native.output_sha256` `c4c5d1b6…` is the first 8,391 words of the Irvine file whose full-file sha256 is `104d7c9b…`.
 
 ## Command
 
@@ -96,7 +96,7 @@ flock -w 900 /tmp/m1-gpu.lock bash -c 'mkdir -p phase2/correctness && : > phase2
     precise_rsqrt_scoped_math_unchanged'
 ```
 
-On 2026-10-27 the validation-on run exited **0**. Old shim 1,346 finite mismatches. Corrected shim 0. Direct OpenCL and minimal InverseSqrt 1,346 each. The Khronos log was 0 bytes and `phase2/correctness/runner-stderr.txt` contains the loader insert line, so that empty log counts. That run used the gate-era `m2v-test.py` named below, and its wrapper created the directory before the process. The command printed here is the one to run next. It has not been re-run.
+On 2026-10-27 the validation-on run exited **0**. Old shim 1,346 finite mismatches. Corrected shim 0. Direct OpenCL and minimal InverseSqrt 1,346 each. The Khronos log was 0 bytes and `phase2/correctness/runner-stderr.txt` contains the loader insert line, so that empty log counts. That run used the gate-era `m2v-test.py` named below, and its wrapper created the directory before the process. The fresh result is `docs/repro/precise-rsqrt/phase2/fresh-review/context.txt`.
 
 Receipts: `docs/repro/precise-rsqrt/phase2/correctness/`.
 
@@ -124,6 +124,12 @@ The half-fixture repetitions used the later file `de7b3f61d7ff5f24d5a1903c7f6695
 
 Receipts: `docs/repro/precise-rsqrt/phase2/half-time/`. Same caveat: not a speed claim.
 
+The three primitive repetitions used `m2v-test.py` `004c8b92…`, which still dispatched PR 1682. The half-fixture repetitions used `de7b3f61…`. The corrected SPIR-V hash is the same. No new timing run.
+
+### Fresh run
+
+On 2026-10-26 PT the command above exited 0 from `~/.local/share/qween-p124/run-p1` on Grandpa. `m2v-test.py` sha256 `de7b3f61d7ff5f24d5a1903c7f6695f32735a7401e9c71a0b4f30228de1cc7e8`. `docs/repro/precise-rsqrt/phase2/fresh-review/validation.log` is 0 bytes, and `docs/repro/precise-rsqrt/phase2/fresh-review/runner-stderr.txt` contains `Insert instance layer "VK_LAYER_KHRONOS_validation"`. The old shim has 1,346 finite mismatches and the corrected shim has 0. `precise_rsqrt_fp32_boundaries` does not dispatch PR 1682. Its layers are `spv/a_shim/rsqrt_precise.spv`, `spv/b_direct/rsqrt_direct.spv`, and `spv/c_glsl/rsqrt_inversesqrt.spv`. The run record is `docs/repro/precise-rsqrt/phase2/fresh-review/context.txt`. `/tmp/m1-gpu.lock` remained inode 61.
+
 ## License and attribution
 
 metal2vk is MIT. Copyright (c) 2026 Joshua Warren. The notice is in [LICENSE](../LICENSE). The operation sequence was read from Plan 122's `q6d_norm_rsqrt` at Qween commit `de8caa21b82497dded56d5e2ea871176bf1fb0ba` (decoder file sha256 `64059f52dbd198739a339dad8aacdc5467582e15856536577f18ab8aabeee234`). No engine source file and no private tensor was copied into this tree.
@@ -135,7 +141,7 @@ metal2vk is MIT. Copyright (c) 2026 Joshua Warren. The notice is in [LICENSE](..
 | Grandpa | Apple M1 (G13G B1), kernel `7.2.12-2-1-ARCH`, `/tmp/m1-gpu.lock` inode 61 before and after |
 | Private driver library | `/usr/lib/omarchy-mlx/vulkan/libvulkan_asahi.so`, sha256 `ac837b1c3aa0867258f17e7c3a33842e0989d8bcba9eff7e6fd6843028abc3b1` |
 | `m2v-run` | sha256 `50e1c74e04a951ba4cf9cde46395f551cd9e99a298e8b5ad22d91399b8bdd4c5` |
-| Gate `m2v-test.py` | sha256 `004c8b927836dddf78f37a26583bd0bcb59a5642aff0bc7a5a3ca17ec853a298`. This is the file Grandpa ran for the gate and the validation-on command. |
+| Gate `m2v-test.py` | sha256 `004c8b927836dddf78f37a26583bd0bcb59a5642aff0bc7a5a3ca17ec853a298`. This hash is the gate and the earlier `phase2/correctness` validation-on run. The fresh validation-on command used current `m2v-test.py` `de7b3f61d7ff5f24d5a1903c7f6695f32735a7401e9c71a0b4f30228de1cc7e8`, recorded in `docs/repro/precise-rsqrt/phase2/fresh-review/context.txt`. |
 | Current `m2v-test.py` | sha256 `de7b3f61d7ff5f24d5a1903c7f6695f32735a7401e9c71a0b4f30228de1cc7e8`. Later than the gate. Half-fixture timings used this file. |
 | `device-run.sh` | sha256 `2e44a7d2d4b0b332dfd2d9a0275005bd6b4ca66e7507ec9c65070e9c924d8cbf`. Unchanged since the gate. The failure stub drove this file to exit 1. |
 | Corrected SPIR-V | `e9903324c45ef98bc3295aea23d96d08a3e169db8224a3014959f8dda136c45e` |

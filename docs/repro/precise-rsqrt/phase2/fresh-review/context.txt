@@ -1,0 +1,35 @@
+cwd: ~/.local/share/qween-p124/run-p1
+exit: 0
+m2v-test.py sha256: de7b3f61d7ff5f24d5a1903c7f6695f32735a7401e9c71a0b4f30228de1cc7e8
+uname -r: 7.2.12-2-1-ARCH
+ICD: /usr/lib/omarchy-mlx/vulkan/honeykrisp_icd.aarch64.json
+lock inode before: 61
+lock inode after: 61
+
+command:
+flock -w 900 /tmp/m1-gpu.lock bash -c 'mkdir -p phase2/correctness && : > phase2/correctness/validation.log && timeout 300 \
+  env VK_DRIVER_FILES=/usr/lib/omarchy-mlx/vulkan/honeykrisp_icd.aarch64.json \
+      VK_LAYER_PATH=$HOME/.local/share/qween-p122/runtime/validation/usr/share/vulkan/explicit_layer.d \
+      LD_LIBRARY_PATH=$HOME/.local/share/qween-p122/runtime/validation/usr/lib \
+      VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation \
+      VK_KHRONOS_VALIDATION_LOG_FILENAME=$PWD/phase2/correctness/validation.log \
+      VK_KHRONOS_VALIDATION_DEBUG_ACTION=VK_DBG_LAYER_ACTION_LOG_MSG \
+      VK_LOADER_DEBUG=layer \
+      M2V_RSQRT_NATIVE=$PWD/docs/repro/precise-rsqrt/native-irvine/native.safe_msl30.out.u32le.bin \
+      M2V_STDERR_FILE=$PWD/phase2/correctness/runner-stderr.txt \
+  python3 m2v-test.py phase2/correctness ./m2v-run spv \
+    precise_rsqrt_fp32_boundaries \
+    precise_rsqrt_fp32_old_fail_new_pass \
+    precise_rsqrt_fp32_special_values \
+    precise_rsqrt_fp32_rounding_boundaries \
+    precise_rsqrt_scoped_math_unchanged'
+
+reviewer: a separate session from the author of the shim body
+metal2vk commit: 6dc9638
+shim patch: 92492e181a6673ba10d5f54e421aeea492a0b91ac0408a22479fd1bc6651aff2
+test patch: 32fb0075d0db950e4029819f343fc365ae87b3d97d367d6c76961cd900073463
+m2v-run: 50e1c74e04a951ba4cf9cde46395f551cd9e99a298e8b5ad22d91399b8bdd4c5
+driver library /usr/lib/omarchy-mlx/vulkan/libvulkan_asahi.so: ac837b1c3aa0867258f17e7c3a33842e0989d8bcba9eff7e6fd6843028abc3b1
+shaders: not rebuilt. The command used the Phase 1 SPIR-V already staged in run-p1. The owner accepted that.
+copy: the remote `phase2/correctness` files were copied to `docs/repro/precise-rsqrt/phase2/fresh-review/` and `phase2/correctness/` in the checkout was left as the earlier 004c8b92 run.
+reviewer session: 087ca981-fb1b-4a45-a24b-73a955a8d0c7
