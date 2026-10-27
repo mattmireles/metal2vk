@@ -1,0 +1,540 @@
+{
+ "precise_rsqrt_fp32_boundaries": {
+  "inputs": 8391,
+  "primary": 8366,
+  "inputs_sha256": "edbe35de041df17ba4d4a5c183b872c2710a023250ea2e352b6cd21676d40bdc",
+  "native": {
+   "path": "/home/mattmireles/.local/share/qween-p124/run-p1/docs/repro/precise-rsqrt/native-irvine/native.safe_msl30.out.u32le.bin",
+   "output_sha256": "c4c5d1b6e145badc9cfa4c63b06797dd5e63dc924cf5e1893a985741a7d0f897",
+   "required_predicates_hold": true,
+   "distance_from_exact_nearest_even": {
+    "0": 8366
+   }
+  },
+  "layers": {
+   "shim_precise": {
+    "spv": "spv/a_shim/rsqrt_precise.spv",
+    "spv_sha256": "e9903324c45ef98bc3295aea23d96d08a3e169db8224a3014959f8dda136c45e",
+    "inverse_sqrt_operand_defined_by": "OpSelect %float",
+    "loads_input": true,
+    "store_defined_by": [
+     "OpSelect %uint"
+    ],
+    "runner_stderr": "device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000\ncooperativeMatrix feature: 1",
+    "input_buffers_unchanged": true,
+    "unwritten_lanes": 0,
+    "output_sha256": [
+     "c4c5d1b6e145badc9cfa4c63b06797dd5e63dc924cf5e1893a985741a7d0f897"
+    ],
+    "per_dispatch_us": 31.125,
+    "wall_us": 297.4,
+    "status": "ran",
+    "distance_from_exact_nearest_even": {
+     "0": 8366
+    },
+    "vs_native": {
+     "differ_primary": 0,
+     "differ_specials": 0,
+     "first": null
+    },
+    "compatibility": {
+     "verdict": "pass",
+     "finite_mismatches": 0,
+     "first_finite_mismatch": null,
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    }
+   },
+   "direct_opencl": {
+    "spv": "spv/b_direct/rsqrt_direct.spv",
+    "spv_sha256": "c0fc552dbcd2d50c77966e119c56e6ca9a021fb2aebf58b12efcb654832848fc",
+    "inverse_sqrt_operand_defined_by": "OpBitcast",
+    "loads_input": true,
+    "store_defined_by": [
+     "OpSelect %uint"
+    ],
+    "runner_stderr": "device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000\ncooperativeMatrix feature: 1",
+    "input_buffers_unchanged": true,
+    "unwritten_lanes": 0,
+    "output_sha256": [
+     "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d"
+    ],
+    "per_dispatch_us": 34.292,
+    "wall_us": 473.0,
+    "status": "ran",
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "vs_native": {
+     "differ_primary": 1346,
+     "differ_specials": 0,
+     "first": {
+      "index": 10,
+      "input_bits": "00a72f03",
+      "a": "5ee00002",
+      "b": "5ee00001"
+     }
+    },
+    "compatibility": {
+     "verdict": "fail",
+     "finite_mismatches": 1346,
+     "first_finite_mismatch": {
+      "input_bits": "00a72f03",
+      "got": "5ee00002",
+      "expected": "5ee00001"
+     },
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    }
+   },
+   "glsl_inversesqrt": {
+    "spv": "spv/c_glsl/rsqrt_inversesqrt.spv",
+    "spv_sha256": "7e6e2e238d258e1c2495410e1ef258ba766b144de11fb96aa6fa838aafe1d9c3",
+    "inverse_sqrt_operand_defined_by": "OpBitcast",
+    "loads_input": true,
+    "store_defined_by": [
+     "OpBitcast"
+    ],
+    "runner_stderr": "device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000\ncooperativeMatrix feature: 1",
+    "input_buffers_unchanged": true,
+    "unwritten_lanes": 0,
+    "output_sha256": [
+     "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d"
+    ],
+    "per_dispatch_us": 26.333,
+    "wall_us": 882.2,
+    "status": "ran",
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "vs_native": {
+     "differ_primary": 1346,
+     "differ_specials": 0,
+     "first": {
+      "index": 10,
+      "input_bits": "00a72f03",
+      "a": "5ee00002",
+      "b": "5ee00001"
+     }
+    },
+    "compatibility": {
+     "verdict": "fail",
+     "finite_mismatches": 1346,
+     "first_finite_mismatch": {
+      "input_bits": "00a72f03",
+      "got": "5ee00002",
+      "expected": "5ee00001"
+     },
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    }
+   },
+   "diagnostic_pr1682": {
+    "spv": "spv/d_pr1682/rsqrt_pr1682.spv",
+    "spv_sha256": "28e0c95b4c3e75b6184920a6b64085102b43ed24a651f377a9dc0cf2477dabfd",
+    "inverse_sqrt_operand_defined_by": null,
+    "loads_input": true,
+    "store_defined_by": [
+     "OpSelect %uint"
+    ],
+    "runner_stderr": "device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000\ncooperativeMatrix feature: 1",
+    "input_buffers_unchanged": true,
+    "unwritten_lanes": 0,
+    "output_sha256": [
+     "2939aea8f76817d39893314b99a30133a0d9a3cee08c9dc10550044e64e34018"
+    ],
+    "per_dispatch_us": 34.084,
+    "wall_us": 318.2,
+    "status": "ran",
+    "distance_from_exact_nearest_even": {
+     "-2": 12,
+     "-1": 2447,
+     "0": 4847,
+     "1": 1060
+    },
+    "vs_native": {
+     "differ_primary": 3519,
+     "differ_specials": 0,
+     "first": {
+      "index": 1,
+      "input_bits": "00800001",
+      "a": "5f000000",
+      "b": "5effffff"
+     }
+    },
+    "compatibility": {
+     "verdict": "fail",
+     "finite_mismatches": 3519,
+     "first_finite_mismatch": {
+      "input_bits": "00800001",
+      "got": "5f000000",
+      "expected": "5effffff"
+     },
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    },
+    "role": "diagnostic: scored, never adopted"
+   }
+  },
+  "layer_pairs": {
+   "shim_precise__direct_opencl": {
+    "differ_primary": 1346,
+    "differ_specials": 0,
+    "first": {
+     "index": 10,
+     "input_bits": "00a72f03",
+     "a": "5ee00001",
+     "b": "5ee00002"
+    }
+   },
+   "shim_precise__glsl_inversesqrt": {
+    "differ_primary": 1346,
+    "differ_specials": 0,
+    "first": {
+     "index": 10,
+     "input_bits": "00a72f03",
+     "a": "5ee00001",
+     "b": "5ee00002"
+    }
+   },
+   "shim_precise__diagnostic_pr1682": {
+    "differ_primary": 3519,
+    "differ_specials": 0,
+    "first": {
+     "index": 1,
+     "input_bits": "00800001",
+     "a": "5effffff",
+     "b": "5f000000"
+    }
+   },
+   "direct_opencl__glsl_inversesqrt": {
+    "differ_primary": 0,
+    "differ_specials": 0,
+    "first": null
+   },
+   "direct_opencl__diagnostic_pr1682": {
+    "differ_primary": 4654,
+    "differ_specials": 0,
+    "first": {
+     "index": 1,
+     "input_bits": "00800001",
+     "a": "5effffff",
+     "b": "5f000000"
+    }
+   },
+   "glsl_inversesqrt__diagnostic_pr1682": {
+    "differ_primary": 4654,
+    "differ_specials": 0,
+    "first": {
+     "index": 1,
+     "input_bits": "00800001",
+     "a": "5effffff",
+     "b": "5f000000"
+    }
+   }
+  },
+  "status": "pass"
+ },
+ "precise_rsqrt_fp32_old_fail_new_pass": {
+  "layers": {
+   "old_shim": {
+    "spv_sha256": "272624f568ed8f01e95c6e2a5d09d57df4998850d4a356e173df47534b6dec6f",
+    "status": "ran",
+    "compatibility": {
+     "verdict": "fail",
+     "finite_mismatches": 1346,
+     "first_finite_mismatch": {
+      "input_bits": "00a72f03",
+      "got": "5ee00002",
+      "expected": "5ee00001"
+     },
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    },
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "per_dispatch_us": 33.083,
+    "wall_us": 290.0
+   },
+   "new_shim": {
+    "spv_sha256": "e9903324c45ef98bc3295aea23d96d08a3e169db8224a3014959f8dda136c45e",
+    "status": "ran",
+    "compatibility": {
+     "verdict": "pass",
+     "finite_mismatches": 0,
+     "first_finite_mismatch": null,
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    },
+    "distance_from_exact_nearest_even": {
+     "0": 8366
+    },
+    "per_dispatch_us": 31.125,
+    "wall_us": 297.4
+   },
+   "direct_opencl": {
+    "spv_sha256": "c0fc552dbcd2d50c77966e119c56e6ca9a021fb2aebf58b12efcb654832848fc",
+    "status": "ran",
+    "compatibility": {
+     "verdict": "fail",
+     "finite_mismatches": 1346,
+     "first_finite_mismatch": {
+      "input_bits": "00a72f03",
+      "got": "5ee00002",
+      "expected": "5ee00001"
+     },
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    },
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "per_dispatch_us": 34.292,
+    "wall_us": 473.0
+   },
+   "glsl_inversesqrt": {
+    "spv_sha256": "7e6e2e238d258e1c2495410e1ef258ba766b144de11fb96aa6fa838aafe1d9c3",
+    "status": "ran",
+    "compatibility": {
+     "verdict": "fail",
+     "finite_mismatches": 1346,
+     "first_finite_mismatch": {
+      "input_bits": "00a72f03",
+      "got": "5ee00002",
+      "expected": "5ee00001"
+     },
+     "special_failures": [],
+     "characterized_only": {
+      "80000001": "ff800000",
+      "807fffff": "ff800000"
+     }
+    },
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "per_dispatch_us": 26.333,
+    "wall_us": 882.2
+   }
+  },
+  "checks": {
+   "old_module_is_phase0": true,
+   "old_fails": true,
+   "new_passes": true,
+   "reductions_still_fail": true,
+   "half_old_differs": true,
+   "half_new_exact": true
+  },
+  "half": {
+   "rows": 125,
+   "seed": 1199894,
+   "fixture_sha256": "54d7f4c27808faeea5c909d7b558bd2f713af8c838fee1e45f827512a6893297",
+   "old": {
+    "spv": "spv/base/f_half/rsqrt_half_prop.spv",
+    "status": "ran",
+    "spv_sha256": "60e1c75c25b78cf3973f8701ccc9ec22dc3ce2396a98ad166879f31927ec34f7",
+    "mismatches": 29,
+    "pre_weight_mismatches": 29,
+    "first": {
+     "s_bits": "39a72f06",
+     "xw": "3c444584",
+     "got": "5d265cd4",
+     "expected": "5d255cd3"
+    }
+   },
+   "new": {
+    "spv": "spv/f_half/rsqrt_half_prop.spv",
+    "status": "ran",
+    "spv_sha256": "6379101e435df204f78d5b347d6fc310560ceed3132c0cef8bec8614547bb921",
+    "mismatches": 0,
+    "pre_weight_mismatches": 0,
+    "first": null
+   }
+  },
+  "status": "pass"
+ },
+ "precise_rsqrt_fp32_special_values": {
+  "required": 23,
+  "special_failures": [],
+  "characterized_only": {
+   "80000001": "ff800000",
+   "807fffff": "ff800000"
+  },
+  "outputs": {
+   "00000000": "7f800000",
+   "80000000": "ff800000",
+   "7f800000": "00000000",
+   "ff800000": "7fc00000",
+   "7fc00000": "7fc00000",
+   "ffc00000": "7fc00000",
+   "7fc00001": "7fc00000",
+   "ffc12345": "7fc00000",
+   "7f800001": "7fc00000",
+   "ff800001": "7fc00000",
+   "7fbfffff": "7fc00000",
+   "ffbfffff": "7fc00000",
+   "7fffffff": "7fc00000",
+   "ffffffff": "7fc00000",
+   "bf800000": "7fc00000",
+   "c0800000": "7fc00000",
+   "80800000": "7fc00000",
+   "ff7fffff": "7fc00000",
+   "80000001": "ff800000",
+   "807fffff": "ff800000",
+   "00000001": "7f800000",
+   "00000002": "7f800000",
+   "00400000": "7f800000",
+   "007ffffe": "7f800000",
+   "007fffff": "7f800000"
+  },
+  "store_defined_by": [
+   "OpSelect %uint"
+  ],
+  "checks": {
+   "required_predicates_hold": true,
+   "store_is_integer_select": true
+  },
+  "status": "pass"
+ },
+ "precise_rsqrt_fp32_rounding_boundaries": {
+  "rows": 504,
+  "inputs": 2520,
+  "found": 2520,
+  "new_shim": {
+   "mismatches": 0,
+   "first": null,
+   "distance_from_exact_nearest_even": {
+    "0": 2520
+   }
+  },
+  "old_shim": {
+   "mismatches": 378,
+   "first": "00a72f03",
+   "distance_from_exact_nearest_even": {
+    "0": 2142,
+    "1": 378
+   }
+  },
+  "status": "pass"
+ },
+ "precise_rsqrt_scoped_math_unchanged": {
+  "selections": {
+   "default": {
+    "base": {
+     "spv_sha256": "3c4d42ea20c09a9ac04d58962d20958e0b5dadad919b97075bb1d3ed1da0c0da",
+     "status": "ran",
+     "output_sha256": [
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "5e8413d2539096c046462ce38546c3b028f12f609a94a6959bea58b8c3b3ddb8",
+      "56cf9cddb587964037ff70da3b9e379410aa544ef6d5634c09baaef54b72364e"
+     ]
+    },
+    "current": {
+     "spv_sha256": "3c4d42ea20c09a9ac04d58962d20958e0b5dadad919b97075bb1d3ed1da0c0da",
+     "status": "ran",
+     "output_sha256": [
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "5e8413d2539096c046462ce38546c3b028f12f609a94a6959bea58b8c3b3ddb8",
+      "56cf9cddb587964037ff70da3b9e379410aa544ef6d5634c09baaef54b72364e"
+     ]
+    },
+    "same_module": true,
+    "outputs_equal": {
+     "rsqrt": true,
+     "rsqrt_float4": true,
+     "fast_rsqrt": true,
+     "fma": true,
+     "fma_float4": true
+    }
+   },
+   "native_fma": {
+    "base": {
+     "spv_sha256": "1d7311b13da27578218e50d81044583cec54ee26cd609f7bf6673077b52afe92",
+     "status": "ran",
+     "output_sha256": [
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "5177e54f13e3c8d8e639ff8c1d18ee377474a9c61f30917de82954e5a8529e44",
+      "82d612f6306eb6dd07e2a1d3e661e90cc690359a78ff1b0c039db058d686cf7d"
+     ]
+    },
+    "current": {
+     "spv_sha256": "1d7311b13da27578218e50d81044583cec54ee26cd609f7bf6673077b52afe92",
+     "status": "ran",
+     "output_sha256": [
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+      "5177e54f13e3c8d8e639ff8c1d18ee377474a9c61f30917de82954e5a8529e44",
+      "82d612f6306eb6dd07e2a1d3e661e90cc690359a78ff1b0c039db058d686cf7d"
+     ]
+    },
+    "same_module": true,
+    "outputs_equal": {
+     "rsqrt": true,
+     "rsqrt_float4": true,
+     "fast_rsqrt": true,
+     "fma": true,
+     "fma_float4": true
+    }
+   }
+  },
+  "fma_selection_observable": {
+   "rsqrt": 0,
+   "rsqrt_float4": 0,
+   "fast_rsqrt": 0,
+   "fma": 6,
+   "fma_float4": 6
+  },
+  "precise_under_native_fma": {
+   "spv_sha256": "83ad681bc494fbf79482435ba00422adca5ad5f285b7aa7323e410529a604ed7",
+   "status": "unsupported",
+   "compatibility": {
+    "verdict": "fail",
+    "finite_mismatches": 1814,
+    "first_finite_mismatch": {
+     "input_bits": "00a72f06",
+     "got": "5ee00000",
+     "expected": "5edfffff"
+    },
+    "special_failures": [],
+    "characterized_only": {
+     "80000001": "ff800000",
+     "807fffff": "ff800000"
+    }
+   }
+  },
+  "status": "pass"
+ }
+}

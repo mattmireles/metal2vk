@@ -1,0 +1,49 @@
+{
+ "module": "docs/repro/precise-rsqrt/phase1/lowering/base/f_half/rsqrt_half_prop.nativefma.spv",
+ "capabilities": [
+  "Float16",
+  "Int16",
+  "Shader"
+ ],
+ "extensions": [
+  "SPV_KHR_non_semantic_info"
+ ],
+ "uses_cooperative_matrix": false,
+ "workgroup_size_spec_constant_ids": [
+  0,
+  1,
+  2
+ ],
+ "push_constant_regions": {
+  "PushConstantRegionOffset": {
+   "offset": 0,
+   "size": 12
+  }
+ },
+ "kernels": [
+  {
+   "name": "rsqrt_half_prop",
+   "args": [
+    {
+     "ordinal": 0,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 0
+    },
+    {
+     "ordinal": 1,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 1
+    },
+    {
+     "ordinal": 2,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 2
+    }
+   ],
+   "workgroup_size": null
+  }
+ ]
+}

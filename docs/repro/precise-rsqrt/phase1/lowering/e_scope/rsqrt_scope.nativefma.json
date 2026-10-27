@@ -1,0 +1,65 @@
+{
+ "module": "docs/repro/precise-rsqrt/phase1/lowering/e_scope/rsqrt_scope.nativefma.spv",
+ "capabilities": [
+  "Shader"
+ ],
+ "extensions": [
+  "SPV_KHR_non_semantic_info"
+ ],
+ "uses_cooperative_matrix": false,
+ "workgroup_size_spec_constant_ids": [
+  0,
+  1,
+  2
+ ],
+ "push_constant_regions": {
+  "PushConstantRegionOffset": {
+   "offset": 0,
+   "size": 12
+  }
+ },
+ "kernels": [
+  {
+   "name": "rsqrt_scope",
+   "args": [
+    {
+     "ordinal": 0,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 0
+    },
+    {
+     "ordinal": 1,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 1
+    },
+    {
+     "ordinal": 2,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 2
+    },
+    {
+     "ordinal": 3,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 3
+    },
+    {
+     "ordinal": 4,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 4
+    },
+    {
+     "ordinal": 5,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 5
+    }
+   ],
+   "workgroup_size": null
+  }
+ ]
+}

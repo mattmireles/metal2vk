@@ -1,0 +1,23 @@
+{
+ "precise_rsqrt_fp32_rounding_boundaries": {
+  "rows": 504,
+  "inputs": 2520,
+  "found": 2520,
+  "new_shim": {
+   "mismatches": 0,
+   "first": null,
+   "distance_from_exact_nearest_even": {
+    "0": 2520
+   }
+  },
+  "old_shim": {
+   "mismatches": 378,
+   "first": "00a72f03",
+   "distance_from_exact_nearest_even": {
+    "0": 2142,
+    "1": 378
+   }
+  },
+  "status": "pass"
+ }
+}

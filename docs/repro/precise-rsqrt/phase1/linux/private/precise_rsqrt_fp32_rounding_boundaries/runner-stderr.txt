@@ -1,0 +1,4 @@
+=== rsqrt_precise grid=(132, 1, 1)
+device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000
+cooperativeMatrix feature: 1
+

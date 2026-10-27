@@ -1,0 +1,15 @@
+private precise_rsqrt_fp32_boundaries rc=0
+private precise_rsqrt_fp32_old_fail_new_pass rc=0
+private precise_rsqrt_fp32_special_values rc=0
+private precise_rsqrt_fp32_rounding_boundaries rc=0
+private precise_rsqrt_scoped_math_unchanged rc=0
+system precise_rsqrt_fp32_boundaries rc=0
+system precise_rsqrt_fp32_old_fail_new_pass rc=0
+system precise_rsqrt_fp32_special_values rc=0
+system precise_rsqrt_fp32_rounding_boundaries rc=0
+system precise_rsqrt_scoped_math_unchanged rc=0
+validation_private precise_rsqrt_fp32_boundaries rc=0
+validation_private precise_rsqrt_fp32_old_fail_new_pass rc=0
+validation_private precise_rsqrt_fp32_special_values rc=0
+validation_private precise_rsqrt_fp32_rounding_boundaries rc=0
+validation_private precise_rsqrt_scoped_math_unchanged rc=0

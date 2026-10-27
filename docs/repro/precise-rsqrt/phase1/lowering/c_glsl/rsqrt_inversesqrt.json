@@ -1,0 +1,11 @@
+{
+ "module": "docs/repro/precise-rsqrt/phase1/lowering/c_glsl/rsqrt_inversesqrt.spv",
+ "capabilities": [
+  "Shader"
+ ],
+ "extensions": [],
+ "uses_cooperative_matrix": false,
+ "workgroup_size_spec_constant_ids": null,
+ "push_constant_regions": {},
+ "kernels": []
+}

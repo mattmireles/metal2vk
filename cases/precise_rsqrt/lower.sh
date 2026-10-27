@@ -3,7 +3,8 @@
 #   a_shim    rsqrt_precise.metal  -> tools/m2v-compile (shim, clang, opt, clspv)
 #   b_direct  rsqrt_direct.cl      -> the same clang, opt and clspv commands, no shim
 #   c_glsl    rsqrt_inversesqrt.spvasm -> spirv-as, no compiler at all
-# usage: lower.sh OUTDIR   env: B (pinned clspv build dir), SPIRV_AS (assembler), CACHE (m2v-compile cache dir)
+#   e_scope, f_half, base/  Phase 1 modules, see the block below. PR 1682 is not built.
+# usage: lower.sh OUTDIR   env: B (pinned clspv build dir), SPIRV_AS (assembler), CACHE (m2v-compile cache dir), BASE (base shim commit)
 set -euo pipefail
 OUT=${1:?outdir}
 H=$(cd "$(dirname "$0")/../.." && pwd)
@@ -34,7 +35,31 @@ rm "$D/rsqrt_direct.nn.ll"
 # c: assemble
 "$SPIRV_AS" --target-env vulkan1.2 "$S/rsqrt_inversesqrt.spvasm" -o "$OUT/c_glsl/rsqrt_inversesqrt.spv"
 
-for spv in "$OUT"/a_shim/rsqrt_precise.spv "$OUT"/b_direct/rsqrt_direct.spv "$OUT"/c_glsl/rsqrt_inversesqrt.spv; do
+# Phase 1 (docs/precise-rsqrt.md): e_scope and f_half probes. PR 1682 is not built here; its failure receipt is phase1/lowering/d_pr1682. Each shim-built module is also built
+# under base/ against the unmodified shim at BASE (default the reviewed base), and as <name>.nativefma.spv with clspv's
+# --use-native-builtins=fma on the same IR: the native-FMA selection, compiled directly here, not a new m2v-compile option.
+BASE=${BASE:-97517a57527a2d6157adbd4756e10b2e3aa2ad95}
+mkdir -p "$OUT/base/include"
+git -C "$H" archive "$BASE" include | tar -x -C "$OUT/base"
+shim() { # SRC STEM OUTDIR [include]: m2v-compile, keep the IR, add the native-FMA module
+  local d=$3/$2 k
+  mkdir -p "$d"
+  k=$(M2V_INCLUDE=${4:-$H/include} python3 "$H/tools/m2v-compile" --msl "$S/$1" --out "$d" --cache "$CACHE" --json | python3 -c 'import json,sys; print(json.load(sys.stdin)["key"])')
+  cp "$CACHE"/keys/${k}*/ll/*.ll "$d/${1%.metal}.ll"
+  "$CLSPV" -x ir --cl-std=CLC++2021 --fp16 --inline-entry-points --spv-version=1.5 --long-vector --use-native-builtins=fma \
+    "$d/${1%.metal}.ll" -o "$d/${1%.metal}.nativefma.spv" 2> "$d/${1%.metal}.nativefma.clspv.log"
+}
+shim rsqrt_precise.metal a_shim "$OUT"  # rebuilds a_shim with the native-FMA module; the default module is unchanged
+shim rsqrt_scope.metal e_scope "$OUT"
+shim rsqrt_half_prop.metal f_half "$OUT"
+for p in "rsqrt_precise.metal a_shim" "rsqrt_scope.metal e_scope" "rsqrt_half_prop.metal f_half"; do
+  shim ${p% *} ${p#* } "$OUT/base" "$OUT/base/include"
+done
+rm -rf "$OUT/base/include"
+
+for spv in "$OUT"/b_direct/rsqrt_direct.spv "$OUT"/c_glsl/rsqrt_inversesqrt.spv \
+           "$OUT"/{,base/}{a_shim,e_scope,f_half}/*.spv; do
+  [ -f "$spv" ] || continue
   "$SPIRV_VAL" --target-env vulkan1.3 "$spv"
   "$SPIRV_DIS" "$spv" -o "${spv%.spv}.dis"
   python3 "$H/m2v-reflect.py" "$spv" > "${spv%.spv}.json"

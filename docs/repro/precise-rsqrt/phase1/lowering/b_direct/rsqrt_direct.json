@@ -1,0 +1,41 @@
+{
+ "module": "docs/repro/precise-rsqrt/phase1/lowering/b_direct/rsqrt_direct.spv",
+ "capabilities": [
+  "Shader"
+ ],
+ "extensions": [
+  "SPV_KHR_non_semantic_info"
+ ],
+ "uses_cooperative_matrix": false,
+ "workgroup_size_spec_constant_ids": [
+  0,
+  1,
+  2
+ ],
+ "push_constant_regions": {
+  "PushConstantRegionOffset": {
+   "offset": 0,
+   "size": 12
+  }
+ },
+ "kernels": [
+  {
+   "name": "rsqrt_direct",
+   "args": [
+    {
+     "ordinal": 0,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 0
+    },
+    {
+     "ordinal": 1,
+     "kind": "storage_buffer",
+     "set": 0,
+     "binding": 1
+    }
+   ],
+   "workgroup_size": null
+  }
+ ]
+}

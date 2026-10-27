@@ -1,0 +1,45 @@
+{
+ "precise_rsqrt_fp32_special_values": {
+  "required": 23,
+  "special_failures": [],
+  "characterized_only": {
+   "80000001": "ff800000",
+   "807fffff": "ff800000"
+  },
+  "outputs": {
+   "00000000": "7f800000",
+   "80000000": "ff800000",
+   "7f800000": "00000000",
+   "ff800000": "7fc00000",
+   "7fc00000": "7fc00000",
+   "ffc00000": "7fc00000",
+   "7fc00001": "7fc00000",
+   "ffc12345": "7fc00000",
+   "7f800001": "7fc00000",
+   "ff800001": "7fc00000",
+   "7fbfffff": "7fc00000",
+   "ffbfffff": "7fc00000",
+   "7fffffff": "7fc00000",
+   "ffffffff": "7fc00000",
+   "bf800000": "7fc00000",
+   "c0800000": "7fc00000",
+   "80800000": "7fc00000",
+   "ff7fffff": "7fc00000",
+   "80000001": "ff800000",
+   "807fffff": "ff800000",
+   "00000001": "7f800000",
+   "00000002": "7f800000",
+   "00400000": "7f800000",
+   "007ffffe": "7f800000",
+   "007fffff": "7f800000"
+  },
+  "store_defined_by": [
+   "OpSelect %uint"
+  ],
+  "checks": {
+   "required_predicates_hold": true,
+   "store_is_integer_select": true
+  },
+  "status": "pass"
+ }
+}

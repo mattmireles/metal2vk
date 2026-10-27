@@ -1,9 +1,12 @@
 # Precise rsqrt: public FP32 corpus, native capture and lowering observations
 
-Status: Phase 0 of Qween Plan 124. Row 1 recorded a frozen public corpus, the native-Metal control captured on Irvine M1, a secondary M2 Ultra capture, retained
-lowering artifacts and one Linux execution. Row 2 froze the verdict rules, validated the oracle and ruled on ownership:
-see [Phase 0 ruling](#phase-0-ruling-frozen-before-any-candidate). No correction, Newton recipe or clspv patch is part
-of this change.
+Status: Phase 1 of Qween Plan 124. Phase 0 recorded a frozen public corpus, the native-Metal control captured on Irvine M1, a secondary M2 Ultra capture, retained
+lowering artifacts and one Linux execution, then froze the verdict rules, validated the oracle and ruled on ownership:
+see [Phase 0 ruling](#phase-0-ruling-frozen-before-any-candidate). Phase 1 replaced the body of `precise::rsqrt(float)`
+in `include/metal_stdlib` with the Plan 122 Newton recipe and added four regressions: see
+[Phase 1: corrected precise::rsqrt](#phase-1-corrected-precisersqrt). No clspv or Mesa change is part of this work.
+
+Grandpa ran the fixed cases again on 2026-10-27. Gate receipts are in `docs/repro/precise-rsqrt/phase1/linux-gate/`. The one reproduction command and the three timing repetitions are in `docs/repro/precise-rsqrt/phase2/` and in the [Plan 122 Phase 8 handoff](plan-122-phase8-handoff.md).
 
 ## Reviewed base and toolchain
 
@@ -65,6 +68,8 @@ embedding, weight, or private capture value.
 | `inputs.u32le.bin` sha256 (the digest) | `edbe35de041df17ba4d4a5c183b872c2710a023250ea2e352b6cd21676d40bdc` |
 | `manifest.json` sha256 | `c967968833bdaaa5f27c6f701e69aaa82bb0507e8bd1e3856eaf900ed5e756a2` |
 | `m2v_rsqrt_corpus.py` sha256 | `c3c3d399ed593c836abde7b0e8e35b3467b741e86daa61540fc29c2f791d8f07` |
+
+The digest `edbe35de…` is the 8,391 scored input words. The Irvine file and the device buffer are 8,448 words: those inputs plus 57 lanes of `0x3F800000`. The 8,448-word Irvine file hashes to `104d7c9b…`. Those two digests are different byte strings and are not interchangeable.
 
 Freeze record. The corpus files were first written at 2026-10-27T00:47:24Z. They were rewritten at 00:49:54Z, before
 any native or device run, after adding the `padded` command to the generator (this changes only the generator hash
@@ -389,8 +394,6 @@ function `q6d_norm_rsqrt`. It was read with `git show`; no code or private tenso
 - Outside that domain the original `precise::rsqrt(x)` result is returned unchanged.
 
 The recipe is not adopted here. Phase 1 may extract it only as a candidate scored against the frozen contract above.
-Its guarded domain is narrower than positive normals, so it can support at most a source-level, domain-restricted
-claim, not a transparent `precise::rsqrt` replacement.
 
 ### Linux verdict run (Grandpa, old code)
 
@@ -424,9 +427,212 @@ Offline check of the rule code against retained bits (no device run):
 - Mutations that output a signaling NaN, give `-0 → +inf`, give `+inf → -0`, leave a subnormal unflushed, or move a primary output by one ULP: `fail`.
 - A change to NaN payload only, or a NaN for a negative subnormal: `pass`, as frozen.
 
+## Phase 1: corrected precise::rsqrt
+
+Scored against the frozen contract above. The corpus, the Irvine bits, the tolerances and the special rules did not change.
+
+### Candidates
+
+| Candidate | Where it ran | Result on Grandpa (8,366 primary, 25 specials) | Verdict |
+| --- | --- | --- | --- |
+| clspv PR 1682, `1.0f / sqrt(x)` | Scored from a source-local kernel. The shim's unqualified and precise rsqrt were untouched. The source is now `docs/repro/precise-rsqrt/phase1/rsqrt_pr1682.metal` and is not on the live command. | 3,519 finite mismatches, first `0x00800001` (got `5f000000`, expected `5effffff`). Steps from exact: -2: 12, -1: 2,447, 0: 4,847, +1: 1,060. 0 special failures. | **diagnostic, fail**. Receipt kept. |
+| Plan 122 recipe (`q6d_norm_rsqrt` with `Q6D_REFINE_RSQRT`): seed, `product = x*inv`, `low = fma(-x, inv, product)`, `residual = fma(low, inv, fma(-product, inv, 1))`, `fma(0.5*inv, residual, inv)` | Body of `precise::rsqrt(float)` in `include/metal_stdlib` | 0 finite mismatches, 0 special failures. Output words byte-identical to the Irvine file: all 8,448, sha256 `104d7c9b…7e4c` | **pass**. Winner. |
+
+The operations are the receipt's. The private tensors and the engine's `[1e-6, 65504²]` guard were not taken. The guard
+existed to qualify the engine's RMS domain. Here the bit tests below decide every non-positive-normal input, and the
+intermediates stay normal for every positive normal: the smallest nonzero intermediate is about √x·2⁻⁴⁷ ≥ 2⁻¹¹⁰, and
+the corpus minimum is 2⁻¹¹⁰·⁴.
+
+A rejected variant is recorded because the contract named operand splitting. One-time host emulation (numpy float32, not
+retained) replaced the four `fma` calls with Dekker products on integer-masked 12-bit halves, so every residual was
+exact, and kept the final `inv + (0.5*inv)*residual` as a separate multiply and add. It missed 127 corpus inputs,
+all with mantissa `0x7ffffe` and an odd unbiased exponent. For example, with m = 4 − 2⁻²¹ the true result lies 2⁻⁷¹
+above a binary32 midpoint. The rounded correction loses that 2⁻⁷¹, and the sum then rounds to even below. The final step needs a single
+rounding of `inv + h*r`, which is what a correctly rounded `fma` provides. Splitting alone does not.
+
+### Why the residual is exact without assuming fusion
+
+The pinned clspv lowers OpenCL `fma` to its integer software emulation unless `--use-native-builtins=fma` is given.
+`m2v-compile` does not pass that flag. The emulation is about 450 SPIR-V instructions of integer arithmetic. Integer
+arithmetic is exact under Vulkan, so every `fma` in the recipe rounds once whatever the device does with `OpFMul`
+followed by `OpFAdd`. The emulation has two float paths:
+
+- `GLSL.std.450 Fma` runs only when an operand is NaN or infinite. The recipe never gives it one.
+- `OpFMul` runs only when the addend is zero. That gives the same single rounding, and its result feeds no `OpFAdd`.
+
+The two remaining float products are `v*inv`, which is correctly rounded and is consumed only by the emulation and its
+bitcasts, and `0.5*inv`, which is exact. No new compiler flag and no second FMA switch exist.
+
+**Owner decision.** The default body of `precise::rsqrt(float)` under default clspv `fma` is the accepted compatibility claim. Compiling that function with `--use-native-builtins=fma` is an unsupported contract and must not pass. `precise_rsqrt_scoped_math_unchanged` records that module as its own claim, `precise_under_native_fma`. When the module misses the frozen Irvine bits, that claim's status is `unsupported`. The parent passes only when the selection probe passes and that status is exactly `unsupported`. If the module matches Irvine, the parent fails. On the same IR, `--use-native-builtins=fma` lowers the four calls to `GLSL.std.450 Fma`, which Vulkan defines as `OpFMul` then `OpFAdd`. On Grandpa that module gives **1,814 finite mismatches** (first `0x00a72f06`: got `5ee00000`, expected `5edfffff`). That is worse than the uncorrected 1,346. This is not a proof for every binary32 value.
+
+### Emitted operation sequence (default flags, `phase1/lowering/a_shim/rsqrt_precise.dis`)
+
+```text
+%33 = OpLoad %uint (input buffer)            ; b
+%35 = OpBitcast %float %33                   ; x
+%37 = OpIAdd %uint %33 0xFF800000            ; b - 0x00800000
+%40 = OpULessThan %bool %37 0x7F000000       ; positive normal
+%42 = OpSelect %float %40 %35 1.0            ; v: no float op sees a special
+%44 = OpFOrdGreaterThanEqual %42 0.0         ; clspv FixupBuiltins guard (always true here)
+%46 = OpExtInst InverseSqrt %42              ; seed
+%48 = OpSelect %float %44 %46 NaN
+%49 = OpFMul %42 %48                         ; product
+      software fma(-v, inv, product)         ; low      (integer emulation, about 450 instructions each)
+      software fma(-product, inv, 1.0)
+      software fma(low, inv, that)           ; residual
+%1458 = OpFMul %48 0.5
+      software fma(0.5*inv, residual, inv)   ; refined
+      OpBitwiseAnd/OpIEqual/OpSelect %uint on %33   ; special bits
+%1928 = OpSelect %uint %40 (bits of refined) (special)
+      OpStore
+```
+
+The module is 1,980 disassembly lines, against 86 for the uncorrected one. It has no float-control capability or
+execution mode, as before. Phase 2 measures the cost.
+
+### Supported domain and unsupported cases
+
+| Input | Result | Basis |
+| --- | --- | --- |
+| Positive normal, `0x00800000 ≤ b < 0x7F800000` | recipe result | Exact Irvine bits on all 8,366 primary corpus inputs and on the 2,520 midpoint neighbours. Not a proof for every binary32 input. |
+| `±0`, positive and negative subnormal | `±inf` with the input's sign (the input is flushed, as Metal does) | Integer bit test |
+| `+inf` | `+0` | Integer bit test |
+| NaN, `-inf`, negative normal | `0x7FC00000` | Integer bit test. The payload and sign are not preserved, which the contract does not require. |
+
+Unsupported:
+
+- The native-FMA selection (above).
+- Vector `precise::rsqrt`: the shim is still scalar only.
+- Denormal-preserving rsqrt.
+- Exhaustive correct rounding. The error of one Newton step from a seed with relative error ε is about 3ε²/8. A
+  positive normal whose result lies closer than that to a midpoint could round the other way. None does in the corpus.
+- Other drivers or chips. A seed less accurate than Honeykrisp's (measured ≤ 0.749 ulp, Vulkan allows 2) widens that
+  band.
+
+Unqualified `rsqrt` and `fast::rsqrt` are unchanged: their shim lines are untouched and their lowered modules are
+byte-identical (below).
+
+### Regressions
+
+All are in `m2v-test.py`, `SPVDIR` is `lower.sh`'s output, and each exits 0 only for `pass`. They share one dispatch per
+module.
+
+| Case | Passes when |
+| --- | --- |
+| `precise_rsqrt_fp32_boundaries` | Shim layer `pass`. The shape check changed for this layer only: the layer must use a word loaded from the input buffer, and it need not contain `InverseSqrt`. `direct_opencl` and `glsl_inversesqrt` keep the strict check, that `InverseSqrt`'s operand is a runtime `OpBitcast`, and still score `fail`. clspv PR 1682 is not dispatched. Its 3,519-mismatch receipt stays in `phase1/`. With the Phase 0 `lowering` directory the case still fails, as recorded. |
+| `precise_rsqrt_fp32_old_fail_new_pass` | `base/a_shim` is byte-identical to the Phase 0 module (`272624f5…`), and still fails with finite mismatches. The corrected shim passes. Both reductions still fail. After those FP32 checks, the half fixture: the old module differs from the expected bits and the corrected one matches. |
+| `precise_rsqrt_fp32_special_values` | Every required predicate holds, and the stored value is an integer `OpSelect %uint`. Negative subnormals are characterized only. |
+| `precise_rsqrt_fp32_rounding_boundaries` | All 2,520 midpoint-neighbour inputs are bit-exact against Irvine. |
+| `precise_rsqrt_scoped_math_unchanged` | `rsqrt_scope.metal` exercises unqualified `rsqrt` (scalar and float4), `fast::rsqrt`, and `fma` (scalar and float4). Built against the base shim and the current shim, it gives the same module under the default and the native-FMA selection. On device, all five outputs are equal under both. The case records whether the selection is observable. The parent passes only when that probe passes and `precise_under_native_fma` status is exactly `unsupported` (owner decision above). A missing run is `incomplete`. |
+
+Half-propagation fixture (`rsqrt_half_prop.metal`, MLX `rms_norm` order `n = half(x*inv)`, `y = w*n`). It has 125 lanes
+(padded to 128) and digest `54d7f4c2…3297`, generated by `rsqrt_half_fixture` with xorshift32 seed `0x124F16`.
+
+- `s` is a primary corpus input whose Irvine inverse lies in [2⁻⁶, 2⁶].
+- `x` is a positive normal half with `half(x*inv) ≠ half(x*nextup(inv))`.
+- `w` is a half in [0.5, 2).
+- Expected bits are host IEEE float32 and round-to-nearest-even half arithmetic on the Irvine inverse.
+
+No model data is used.
+
+### Commands and results (Phase 1)
+
+Compile host (M2 Ultra), from the checkout, with `B`, `PATH`, `SPIRV_AS` and `CACHE` as in the Phase 0 commands:
+
+```sh
+bash cases/precise_rsqrt/lower.sh docs/repro/precise-rsqrt/phase1/lowering   # rebuilt twice, identical module hashes
+python3 tools/tests/run.py              # all ok; the sibling-parity test skips, as before
+python3 bench/native-metal/test_compare.py   # 13 tests OK
+python3 m2v_rsqrt_oracle_check.py       # oracle check: ok
+```
+
+Grandpa:
+
+- Run directory: `~/.local/share/qween-p124/run-p1`.
+- Staged: `m2v-test.py` (sha256 `34ce0d7d…f7f6`), the frozen corpus (`frozen corpus matches`), the Irvine file
+  (`104d7c9b…`), the same `m2v-run` (`50e1c74e…`), and `phase1/lowering` as `spv`.
+- The script runs one process per case, for the private ICD, the system ICD and the private ICD with the Khronos
+  validation layer.
+- Lock inode 61 before and after, 2026-10-27T01:48:08Z, about 5 s.
+
+```sh
+flock -w 900 /tmp/m1-gpu.lock bash docs/repro/precise-rsqrt/phase1/linux/device-run.sh
+```
+
+All 15 runs exited **0**. The script exited 0. The validation log is empty. A repeat with `VK_LOADER_DEBUG=layer`
+(`validation_loader`) confirmed that `VK_LAYER_KHRONOS_validation` was inserted, also with an empty log. Results are in
+`phase1/linux/<variant>/<case>/results.json`. The corrected and diagnostic output words for the private ICD are kept.
+
+| Quantity, identical on all three variants | Value |
+| --- | --- |
+| Corrected shim: finite mismatches / special failures / steps from exact | 0 / 0 / 0 on all 8,366 |
+| Old shim (`base/a_shim`, Phase 0 bytes) | `fail`, 1,346 finite mismatches, first `0x00a72f03` |
+| `direct_opencl`, `glsl_inversesqrt` | `fail`, 1,346 each |
+| `diagnostic_pr1682` (receipt; not on the later live command) | `fail`, 3,519 |
+| Midpoint neighbours, corrected / old | 0 / 378 mismatches of 2,520 |
+| Half fixture, corrected / old | 0 / 29 of 125 lanes. All 29 old differences are already in `n`, before the weight. |
+| Specials | 23 required predicates hold. Negative subnormals give `ff800000`, as Irvine does. |
+| Scope probe module sha256, base = current | default `3c4d42ea…`, native FMA `1d7311b1…` |
+| Scope probe bits, base vs current | equal for all five outputs under both selections. Default and native `fma` differ on 6 lanes each (scalar and float4), so the selection is observable and the probe exercises it. |
+| Precise under native FMA, pre-gate | compatibility `fail`, 1,814 finite mismatches. The gate result is status `unsupported`. |
+
+## Gate re-run and the one reproduction command
+
+`docs/repro/precise-rsqrt/phase1/linux/device-run.sh` now records every case exit code in the run directory and exits 1 if any code is non-zero. On Grandpa, 2026-10-27T02:19:52Z, `flock -w 900 /tmp/m1-gpu.lock bash device-run.sh` exited **0**. All 15 lines in [case-exit-codes.txt](repro/precise-rsqrt/phase1/linux-gate/case-exit-codes.txt) are `rc=0`. The lock inode stayed 61. For `precise_rsqrt_scoped_math_unchanged` on the private, system, and validation ICDs, the parent status is `pass` and `precise_under_native_fma` status is `unsupported` (compatibility verdict `fail`, 1,814 finite mismatches, first `0x00a72f06`). The earlier Phase 1 receipts under `phase1/linux/` are unchanged.
+
+Grandpa ran `m2v-test.py` sha256 `004c8b927836dddf78f37a26583bd0bcb59a5642aff0bc7a5a3ca17ec853a298` and `device-run.sh` sha256 `2e44a7d2d4b0b332dfd2d9a0275005bd6b4ca66e7507ec9c65070e9c924d8cbf`. `device-run.sh` is still those bytes. `m2v-test.py` is not: the current file is `de7b3f61d7ff5f24d5a1903c7f6695f32735a7401e9c71a0b4f30228de1cc7e8`. The later edit imports cleanly for the host check, records half-fixture `per_dispatch_us` and `wall_us`, and does not dispatch PR 1682. Do not treat `de7b3f61…` as the file the gate ran.
+
+`python3 m2v_rsqrt_scoped_status_check.py` exits 0. Stand-ins: native-FMA misses Irvine gives parent `pass` and nested `unsupported`; native-FMA matches Irvine gives parent `fail`; a missing module gives parent `incomplete: module not built`, which is not `pass`.
+
+`bash docs/repro/precise-rsqrt/phase1/device-run-fail-stub.sh` drives the real `device-run.sh` with a fake `python3` and no GPU. That script exited **1**. The stub keeps the case line `precise_rsqrt_fp32_special_values rc=7` and requires the script exit to be non-zero.
+
+The post-setup command is one `m2v-test.py` invocation from `~/.local/share/qween-p124/run-p1`. It creates `phase2/correctness` and truncates `validation.log` before `python3` starts. An empty log counts only together with loader evidence that `VK_LAYER_KHRONOS_validation` was inserted. The 2026-10-27 validation-on run exited **0** on the gate-era `m2v-test.py`: old shim 1,346 finite mismatches, corrected shim 0, direct OpenCL and minimal InverseSqrt 1,346 each, and that run's log was 0 bytes with the loader insert line in `runner-stderr.txt`. That run still dispatched PR 1682 (3,519). The command below has not been re-run. Irvine stays the separate native control: Apple M1, macOS 27.0.1 build 26A434, file sha256 `104d7c9bdd0881ee6e47d401d7defaa35e6d9d5b5506eab14b92fd2958547e4c`. This Linux run did not recapture it.
+
+```bash
+flock -w 900 /tmp/m1-gpu.lock bash -c 'mkdir -p phase2/correctness && : > phase2/correctness/validation.log && timeout 300 \
+  env VK_DRIVER_FILES=/usr/lib/omarchy-mlx/vulkan/honeykrisp_icd.aarch64.json \
+      VK_LAYER_PATH=$HOME/.local/share/qween-p122/runtime/validation/usr/share/vulkan/explicit_layer.d \
+      LD_LIBRARY_PATH=$HOME/.local/share/qween-p122/runtime/validation/usr/lib \
+      VK_INSTANCE_LAYERS=VK_LAYER_KHRONOS_validation \
+      VK_KHRONOS_VALIDATION_LOG_FILENAME=$PWD/phase2/correctness/validation.log \
+      VK_KHRONOS_VALIDATION_DEBUG_ACTION=VK_DBG_LAYER_ACTION_LOG_MSG \
+      VK_LOADER_DEBUG=layer \
+      M2V_RSQRT_NATIVE=$PWD/docs/repro/precise-rsqrt/native-irvine/native.safe_msl30.out.u32le.bin \
+      M2V_STDERR_FILE=$PWD/phase2/correctness/runner-stderr.txt \
+  python3 m2v-test.py phase2/correctness ./m2v-run spv \
+    precise_rsqrt_fp32_boundaries \
+    precise_rsqrt_fp32_old_fail_new_pass \
+    precise_rsqrt_fp32_special_values \
+    precise_rsqrt_fp32_rounding_boundaries \
+    precise_rsqrt_scoped_math_unchanged'
+```
+
+Do not pass `--use-native-builtins=fma` for this function. That contract is the owner decision above.
+
+After that command passed, the same `python3 m2v-test.py` arguments ran three more times with the validation variables unset and the same private ICD, inputs, and compiler outputs. Plan 123's timing mode is not in this pin. The numbers are `m2v-run` host-wall with `iters=1` (`per_dispatch_us` and `wall_us`). `lower.sh` builds the default modules through `tools/m2v-compile` with clspv `-x ir --cl-std=CLC++2021 --fp16 --inline-entry-points --spv-version=1.5 --long-vector` and without `--use-native-builtins`. These are not a speed claim and not a full-model gate. The primitive timings used `m2v-test.py` `004c8b92…`. The half-fixture timings used `de7b3f61…`.
+
+| Rep | Corrected `per_dispatch_us` | Corrected `wall_us` | Old shim InverseSqrt `per_dispatch_us` | Old shim InverseSqrt `wall_us` |
+| --- | --- | --- | --- | --- |
+| 1 | 31.125 | 297.4 | 33.083 | 290.0 |
+| 2 | 16.709 | 543.9 | 34.875 | 243.7 |
+| 3 | 18.208 | 622.6 | 35.208 | 334.1 |
+
+The corrected module is `a_shim/rsqrt_precise.spv`. The old module is `base/a_shim/rsqrt_precise.spv`, the previous `precise::rsqrt` lowered to InverseSqrt with the same default clspv flags. Each timing command exited 0. The lock inode stayed 61. That timing used `m2v-test.py` `004c8b92…`, which still dispatched PR 1682 inside `precise_rsqrt_fp32_boundaries` (3,519 mismatches). The source now lives at `docs/repro/precise-rsqrt/phase1/rsqrt_pr1682.metal` and is not on the live command.
+
+A later `m2v-test.py`, `de7b3f61…`, ran the same case list three times with validation off. Boundaries layers were only `shim_precise`, `direct_opencl`, and `glsl_inversesqrt`. Each repetition exited 0. The half fixture, 125 scored lanes, was old 29 mismatches and corrected 0. `iters=1`. These are not a speed claim.
+
+| Rep | Old half `per_dispatch_us` | Old half `wall_us` | Corrected half `per_dispatch_us` | Corrected half `wall_us` |
+| --- | --- | --- | --- | --- |
+| 1 | 35.166 | 513.7 | 30.792 | 535.5 |
+| 2 | 35.791 | 518.4 | 40.083 | 316.7 |
+| 3 | 34.958 | 554.8 | 35.125 | 357.7 |
+
+Receipts: `docs/repro/precise-rsqrt/phase2/half-time/`.
+
 ## Limitations
 
 - A finite corpus, not an exhaustive proof, and not a cross-device claim.
 - One Linux machine and two Honeykrisp builds; one native control machine plus one secondary native capture.
 - Irvine runs a shared host (`/tmp/qween-gpu.lock` was free); the lock was held only for the capture script.
-- The fixtures give no model data. Plan 122's compensated refinement was not read into or ported to this change.
+- The fixtures give no model data. Phase 1 took only the operation sequence of Plan 122's refinement (`q6d_norm_rsqrt`); no private tensor, capture or engine constant entered it.
+- The corrected `precise::rsqrt` is exact against Irvine only under the default (software) FMA lowering, and only on the corpus. It costs four software `fma` emulations per call.
