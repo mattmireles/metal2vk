@@ -1,0 +1,5 @@
+start 2026-10-27T01:22:24Z end 2026-10-27T01:22:24Z
+7.2.12-2-1-ARCH
+VK_DRIVER_FILES=/usr/lib/omarchy-mlx/vulkan/honeykrisp_icd.aarch64.json
+command: flock -w 900 /tmp/m1-gpu.lock env VK_DRIVER_FILES=... M2V_RSQRT_NATIVE=docs/repro/precise-rsqrt/native-irvine/native.safe_msl30.out.u32le.bin python3 m2v-test.py out/verdict ./m2v-run spv precise_rsqrt_fp32_boundaries
+exit 1

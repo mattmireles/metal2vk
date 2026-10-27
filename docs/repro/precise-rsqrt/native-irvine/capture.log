@@ -1,0 +1,17 @@
+# captured 2026-10-27T01:00:50Z..01:00:53Z (first run); uptime at start: load 3.02 3.12 2.95
+# host: Irvine-M1.local Macmini9,1 Apple M1
+# command (inside irvine-run.py, holding lockf on /tmp/qween-gpu.lock, existing inode):
+#   DEVELOPER_DIR=/Applications/Xcode.app/Contents/Developer SDKROOT=.../MacOSX.platform/Developer/SDKs/MacOSX26.2.sdk NATIVE_BENCH_BIN=~/.local/share/qween-p124/out/native-bench bash bench/native-metal/run.sh --rsqrt cases/precise_rsqrt/rsqrt_precise.metal out/in.padded.u32le.bin out/native
+# exit code: 0
+ProductName:		macOS
+ProductVersion:		27.0.1
+BuildVersion:		26A434
+Apple metal version 32023.850 (metalfe-32023.850.10)
+Target: air64-apple-darwin27.0.0
+Thread model: posix
+InstalledDir: /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v17.3.48.0.DkQYHY/Metal.xctoolchain/usr/metal/current/bin
+Xcode 26.2
+Build version 17C52
+swift-driver version: 1.127.14.1 Apple Swift version 6.2.3 (swiftlang-6.2.3.3.21 clang-1700.6.3.2)
+Target: arm64-apple-macosx28.0
+68f65d4c3cf20345f23148c7d5070eac4681e954bf645bb6a546de4533c4fd2d  out/native-bench

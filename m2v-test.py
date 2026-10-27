@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """metal2vk spike test driver. Run on the GPU host (one small pilot submit, then a timed batch under 20 s).
 Usage: m2v-test.py OUTDIR RUNNER SPVDIR [case ...]   cases: activation softmax tilematmul
+precise_rsqrt_fp32_boundaries: SPVDIR is the output of cases/precise_rsqrt/lower.sh; see docs/precise-rsqrt.md.
 Writes OUTDIR/results.json. CPU reference is numpy float64 -> float32/16 compare."""
 import json, subprocess, sys, os, struct
 import numpy as np
@@ -13,7 +14,7 @@ res = {}
 
 
 LOCAL = {"activation": "256 1 1", "softmax": "256 1 1", "tile_matmul": "32 1 1", "gemm_f32_t8x": "32 1 1", "gemm_f32_t32x": "32 2 2",
-         "gemm_f32_t64x": "32 2 2"}
+         "gemm_f32_t64x": "32 2 2", "rsqrt_": "64 1 1"}
 
 
 _SEEN = set()
@@ -28,8 +29,8 @@ def run(spv, entry, grid, bufs, push=None, iters=1, dump=None):
         cmd += ["--push", pf]
     for b in bufs:
         cmd += ["--buf", b]
-    if dump:
-        cmd += ["--dump", dump]
+    for d in ([dump] if isinstance(dump, str) else dump or []):
+        cmd += ["--dump", d]
     r = subprocess.run(cmd, capture_output=True, text=True, timeout=60)
     if os.environ.get("M2V_STDERR_FILE") and entry not in _SEEN:
         _SEEN.add(entry)
@@ -65,6 +66,137 @@ def w(name, arr):
     return p
 
 
+# Frozen Irvine M1 capture (macOS 27.0.1 26A434, Metal 3.0 safe math): sha256 of the whole 8,448-word file. These bits are
+# the expected output of the compatibility verdict; any other native file is refused, not scored.
+RSQRT_IRVINE_SHA256 = "104d7c9bdd0881ee6e47d401d7defaa35e6d9d5b5506eab14b92fd2958547e4c"
+RSQRT_IRVINE_PATH = os.path.join("docs", "repro", "precise-rsqrt", "native-irvine", "native.safe_msl30.out.u32le.bin")
+
+
+def rsqrt_special_rule(b):
+    """Frozen special-value predicate for one non-positive-normal input (docs/precise-rsqrt.md, "Frozen verdict rules").
+    Returns (rule, check) or None when the input is only characterized. Positive normals use the exact-bits rule instead.
+    NaN payload and sign are never required: neither Metal nor Vulkan specifies them."""
+    sign, exp, man = b >> 31, (b >> 23) & 0xFF, b & 0x7FFFFF
+    def quiet_nan(o):
+        return (o >> 23) & 0xFF == 0xFF and o & 0x400000 != 0
+    if exp == 0xFF and man:
+        return "nan -> quiet nan", quiet_nan
+    if exp == 0xFF:
+        return ("-inf -> quiet nan", quiet_nan) if sign else ("+inf -> +0", lambda o: o == 0x00000000)
+    if exp == 0 and man == 0:
+        return ("-0 -> -inf", lambda o: o == 0xFF800000) if sign else ("+0 -> +inf", lambda o: o == 0x7F800000)
+    if exp == 0:
+        return None if sign else ("+subnormal -> +inf (flushed)", lambda o: o == 0x7F800000)
+    return ("negative -> quiet nan", quiet_nan) if sign else None
+
+
+def rsqrt_verdict(inputs, primary, got, expected):
+    """Compatibility verdict against the frozen Irvine bits: every primary output bit-exact (no tolerance, no allowed ULP)
+    and every required special predicate true. Mathematical error is reported elsewhere and never enters this verdict."""
+    finite = [i for i in range(primary) if int(got[i]) != int(expected[i])]
+    failed, characterized = [], {}
+    for i in range(primary, len(inputs)):
+        rule = rsqrt_special_rule(inputs[i])
+        if rule is None:
+            characterized[f"{inputs[i]:08x}"] = f"{int(got[i]):08x}"
+        elif not rule[1](int(got[i])):
+            failed.append({"input_bits": f"{inputs[i]:08x}", "rule": rule[0], "got": f"{int(got[i]):08x}"})
+    first = None if not finite else {"input_bits": f"{inputs[finite[0]]:08x}", "got": f"{int(got[finite[0]]):08x}",
+                                     "expected": f"{int(expected[finite[0]]):08x}"}
+    return {"verdict": "pass" if not finite and not failed else "fail", "finite_mismatches": len(finite), "first_finite_mismatch": first,
+            "special_failures": failed, "characterized_only": characterized}
+
+
+def precise_rsqrt_fp32_boundaries():
+    """Scalar FP32 rsqrt through three lowering layers on one device, scored by the frozen verdict rules. The case verdict is
+    the shim_precise layer's (the translated Metal path); direct_opencl and glsl_inversesqrt are reductions, reported only.
+    The frozen corpus in cases/precise_rsqrt must match the generator byte for byte, so inputs cannot drift after the
+    digest was recorded, and the expected bits must be the frozen Irvine file."""
+    import hashlib, re
+    import m2v_rsqrt_corpus as corpus
+    fixture = os.path.join(os.path.dirname(os.path.abspath(__file__)), "cases", "precise_rsqrt")
+    bad = corpus.check(fixture)
+    if bad:
+        return {"status": "incomplete: frozen corpus mismatch " + ", ".join(bad)}
+    inputs = corpus.load_inputs(fixture)
+    manifest = json.load(open(os.path.join(fixture, "manifest.json")))
+    n, primary = len(inputs), manifest["counts"]["primary"]
+    padded = np.array(corpus.padded(inputs), np.uint32)
+    layers = (("shim_precise", "a_shim/rsqrt_precise", "rsqrt_precise"), ("direct_opencl", "b_direct/rsqrt_direct", "rsqrt_direct"),
+              ("glsl_inversesqrt", "c_glsl/rsqrt_inversesqrt", "rsqrt_inversesqrt"))
+    sentinel = 0xA5A5A5A5
+    in_path = w("rsqrt_in.u32le.bin", padded)
+    result = {"inputs": n, "primary": primary, "inputs_sha256": hashlib.sha256(padded[:n].tobytes()).hexdigest(), "layers": {}}
+    bits = {}
+    for name, stem, entry in layers:
+        spv = os.path.join(spvdir, stem + ".spv")
+        refl = json.load(open(os.path.join(spvdir, stem + ".json")))
+        regions = refl.get("push_constant_regions", {})
+        push = bytes(max([r["offset"] + r["size"] for r in regions.values()], default=0)) or None
+        dis = open(os.path.join(spvdir, stem + ".dis")).read()
+        m = re.search(r"InverseSqrt (%\S+)", dis)
+        definer = re.search(r"^\s*" + re.escape(m.group(1)) + r"\s*= (Op\w+)", dis, re.M).group(1) if m else None
+        out_path = os.path.join(out, f"rsqrt_{name}.out.u32le.bin")
+        in_back = os.path.join(out, f"rsqrt_{name}.in_after.u32le.bin")
+        bufs = [in_path, w(f"rsqrt_{name}.sentinel.bin", np.full(len(padded), sentinel, np.uint32))]
+        t, info = run(spv, entry, (len(padded) // corpus.GROUP, 1, 1), bufs, push, 1, dump=[f"1:{out_path}", f"0:{in_back}"])
+        entry_res = {"spv_sha256": hashlib.sha256(open(spv, "rb").read()).hexdigest(), "inverse_sqrt_operand_defined_by": definer,
+                     "push_bytes": len(push or b""), "runner_stderr": info if t is not None else None}
+        if t is None:
+            entry_res["status"] = "incomplete: runner failed: " + info
+        elif definer != "OpBitcast":
+            entry_res["status"] = "rejected: InverseSqrt operand is not a runtime-loaded value"
+        else:
+            got = np.fromfile(out_path, np.uint32)
+            kept = bool(np.array_equal(np.fromfile(in_back, np.uint32), padded))
+            unwritten = int(np.sum(got[:n] == sentinel))
+            entry_res.update(input_buffer_unchanged=kept, unwritten_lanes=unwritten, output_sha256=hashlib.sha256(got[:n].tobytes()).hexdigest())
+            if not kept or unwritten:  # broken custody: the bits cannot be attributed to the frozen inputs, so no verdict
+                entry_res["status"] = "incomplete: buffer custody (input changed or unwritten lanes)"
+            else:
+                entry_res["status"] = "ran"
+                bits[name] = got[:n]
+        result["layers"][name] = entry_res
+    native = os.environ.get("M2V_RSQRT_NATIVE") or os.path.join(os.path.dirname(os.path.abspath(__file__)), RSQRT_IRVINE_PATH)
+    native_raw = open(native, "rb").read() if os.path.exists(native) else None
+    native_bits = None
+    if native_raw is None:
+        result["native"] = {"path": native, "status": "missing"}
+    elif hashlib.sha256(native_raw).hexdigest() != RSQRT_IRVINE_SHA256:
+        result["native"] = {"path": native, "status": "refused: not the frozen Irvine capture"}
+    else:
+        native_bits = np.frombuffer(native_raw, np.uint32)[:n]
+        result["native"] = {"path": native, "output_sha256": hashlib.sha256(native_bits.tobytes()).hexdigest(),
+                            "required_predicates_hold": rsqrt_verdict(inputs, primary, native_bits, native_bits)["special_failures"] == []}
+    refs = np.array([corpus.exact_rsqrt_bits(int(b)) for b in inputs[:primary]], np.int64)
+
+    def diff(a, b):
+        idx = np.nonzero(a != b)[0]
+        first = None if not len(idx) else {"index": int(idx[0]), "input_bits": f"{inputs[idx[0]]:08x}", "a": f"{a[idx[0]]:08x}", "b": f"{b[idx[0]]:08x}"}
+        return {"differ_primary": int(np.sum(a[:primary] != b[:primary])), "differ_specials": int(np.sum(a[primary:] != b[primary:])), "first": first}
+    names = [k for k in bits]
+    for k in names:
+        e = result["layers"][k]
+        d = bits[k][:primary].astype(np.int64) - refs  # exact-result distance in binary32 steps; every primary result is positive normal
+        e["distance_from_exact_nearest_even"] = {str(v): int(c) for v, c in zip(*np.unique(d, return_counts=True))}
+        if native_bits is not None:
+            e["vs_native"] = diff(bits[k], native_bits)
+            e["compatibility"] = rsqrt_verdict(inputs, primary, bits[k], native_bits)
+    if native_bits is not None:
+        d = native_bits[:primary].astype(np.int64) - refs
+        result["native"]["distance_from_exact_nearest_even"] = {str(v): int(c) for v, c in zip(*np.unique(d, return_counts=True))}
+    result["layer_pairs"] = {f"{a}__{b}": diff(bits[a], bits[b]) for i, a in enumerate(names) for b in names[i + 1:]}
+    if native_bits is None:
+        result["status"] = "incomplete: " + result["native"]["status"]
+    elif not result["native"]["required_predicates_hold"]:
+        result["status"] = "incomplete: frozen predicates disagree with the frozen native bits"
+    elif "shim_precise" not in bits:
+        result["status"] = result["layers"]["shim_precise"]["status"]  # "incomplete: ..." or "rejected: ..."
+    else:
+        result["status"] = result["layers"]["shim_precise"]["compatibility"]["verdict"]
+    return result
+
+
 def silu(x):
     return x / (1.0 + np.exp(-x))
 
@@ -88,6 +220,8 @@ for case in cases:
                 err = float(np.max(np.abs(got.astype(np.float64) - ref) / (1.0 + np.abs(ref))))
                 res[f"activation_{dt}"] = {"n": n, "max_rel_err": err, "tol": tol, "ok": bool(err < tol), "us": t, "info": info,
                                           "GBps": (None if t is None else 2 * n * np.dtype(npdt).itemsize / (t * 1e3))}
+        elif case == "precise_rsqrt_fp32_boundaries":
+            res[case] = precise_rsqrt_fp32_boundaries()
         elif case == "softmax":
             rows, cols = 4096, 4096
             for dt, npdt, tol in (("f32", np.float32, 1e-5), ("f16", np.float16, 2e-3)):
@@ -205,3 +339,6 @@ for case in cases:
 json.dump(res, open(os.path.join(out, "results.json"), "w"), indent=1)
 for k, v in res.items():
     print(k, json.dumps(v))
+# Only the precise-rsqrt case gates the exit code; a fail, incomplete, rejected or crashed run must not look like success.
+if "precise_rsqrt_fp32_boundaries" in cases and res.get("precise_rsqrt_fp32_boundaries", {}).get("status") != "pass":
+    sys.exit(1)

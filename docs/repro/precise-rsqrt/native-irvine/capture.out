@@ -1,0 +1,8 @@
+lock acquired after 0.0s
+Native Metal timing harness
+Chip: Apple M1
+macOS: 27.0.1
+Load average: { 3.02 3.12 2.95 }
+{"device":"Apple M1","input_buffer_unchanged":true,"languageVersion_raw":196608,"macos":"Version 27.0.1 (Build 26A434)","mathFloatingPointFunctions_raw":0,"mathMode_raw":0,"maxTotalThreadsPerThreadgroup":1024,"options_given":"explicit","tag":"safe_msl30","threadExecutionWidth":32,"unwritten_lanes":0,"words":8448}
+{"device":"Apple M1","input_buffer_unchanged":true,"languageVersion_raw":262144,"macos":"Version 27.0.1 (Build 26A434)","mathFloatingPointFunctions_raw":0,"mathMode_raw":2,"maxTotalThreadsPerThreadgroup":1024,"options_given":"nil","tag":"bench_default","threadExecutionWidth":32,"unwritten_lanes":0,"words":8448}
+run.sh exit code: 0

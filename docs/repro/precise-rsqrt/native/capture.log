@@ -1,0 +1,20 @@
+# 2026-10-27T00:53:37Z
+# uptime: 17:53  up 5 days, 7 hrs, 1 user, load averages: 8.60 10.06 10.02
+# command: NATIVE_BENCH_BIN=/Users/mm/.local/share/qween-p124/work/native/native-bench bash bench/native-metal/run.sh --rsqrt cases/precise_rsqrt/rsqrt_precise.metal /Users/mm/.local/share/qween-p124/work/native/in.padded.u32le.bin docs/repro/precise-rsqrt/native/native
+# exit code: 0
+Chip: Apple M2 Ultra
+macOS: 26.7.1
+Load average: { 8.60 10.06 10.02 }
+{"device":"Apple M2 Ultra","input_buffer_unchanged":true,"languageVersion_raw":196608,"macos":"Version 26.7.1 (Build 25G241)","mathFloatingPointFunctions_raw":0,"mathMode_raw":0,"maxTotalThreadsPerThreadgroup":1024,"options_given":"explicit","tag":"safe_msl30","threadExecutionWidth":32,"unwritten_lanes":0,"words":8448}
+{"device":"Apple M2 Ultra","input_buffer_unchanged":true,"languageVersion_raw":262144,"macos":"Version 26.7.1 (Build 25G241)","mathFloatingPointFunctions_raw":0,"mathMode_raw":2,"maxTotalThreadsPerThreadgroup":1024,"options_given":"nil","tag":"bench_default","threadExecutionWidth":32,"unwritten_lanes":0,"words":8448}
+ProductName:		macOS
+ProductVersion:		26.7.1
+BuildVersion:		25G241
+Apple metal version 32023.921 (metalfe-32023.921.6)
+Target: air64-apple-darwin25.6.0
+Thread model: posix
+InstalledDir: /private/var/run/com.apple.security.cryptexd/mnt/com.apple.MobileAsset.MetalToolchain-v27.1.266.1.91xDL8/Metal.xctoolchain/usr/metal/current/bin
+Xcode 27.1
+Build version 27A9275
+swift-driver version: 1.168.6 Apple Swift version 6.4 (swiftlang-6.4.0.34.1 clang-2100.3.34.1)
+Target: arm64-apple-macosx26.0

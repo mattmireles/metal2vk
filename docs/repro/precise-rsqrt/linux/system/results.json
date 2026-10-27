@@ -1,0 +1,106 @@
+{
+ "precise_rsqrt_fp32_boundaries": {
+  "inputs": 8391,
+  "primary": 8366,
+  "inputs_sha256": "edbe35de041df17ba4d4a5c183b872c2710a023250ea2e352b6cd21676d40bdc",
+  "layers": {
+   "shim_precise": {
+    "spv_sha256": "272624f568ed8f01e95c6e2a5d09d57df4998850d4a356e173df47534b6dec6f",
+    "inverse_sqrt_operand_defined_by": "OpBitcast",
+    "push_bytes": 12,
+    "runner_stderr": "device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000\ncooperativeMatrix feature: 0",
+    "status": "ran",
+    "input_buffer_unchanged": true,
+    "unwritten_lanes": 0,
+    "output_sha256": "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "vs_native": {
+     "differ_primary": 1346,
+     "differ_specials": 0,
+     "first": {
+      "index": 10,
+      "input_bits": "00a72f03",
+      "a": "5ee00002",
+      "b": "5ee00001"
+     }
+    }
+   },
+   "direct_opencl": {
+    "spv_sha256": "c0fc552dbcd2d50c77966e119c56e6ca9a021fb2aebf58b12efcb654832848fc",
+    "inverse_sqrt_operand_defined_by": "OpBitcast",
+    "push_bytes": 12,
+    "runner_stderr": "device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000\ncooperativeMatrix feature: 0",
+    "status": "ran",
+    "input_buffer_unchanged": true,
+    "unwritten_lanes": 0,
+    "output_sha256": "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "vs_native": {
+     "differ_primary": 1346,
+     "differ_specials": 0,
+     "first": {
+      "index": 10,
+      "input_bits": "00a72f03",
+      "a": "5ee00002",
+      "b": "5ee00001"
+     }
+    }
+   },
+   "glsl_inversesqrt": {
+    "spv_sha256": "7e6e2e238d258e1c2495410e1ef258ba766b144de11fb96aa6fa838aafe1d9c3",
+    "inverse_sqrt_operand_defined_by": "OpBitcast",
+    "push_bytes": 0,
+    "runner_stderr": "device: Apple M1 (G13G B1) subgroup=32 ts_period_ns=1.000\ncooperativeMatrix feature: 0",
+    "status": "ran",
+    "input_buffer_unchanged": true,
+    "unwritten_lanes": 0,
+    "output_sha256": "493193376389f737633a64edc6f39fed5ee50dfa5e55110f8926c5efcebfc66d",
+    "distance_from_exact_nearest_even": {
+     "0": 7020,
+     "1": 1346
+    },
+    "vs_native": {
+     "differ_primary": 1346,
+     "differ_specials": 0,
+     "first": {
+      "index": 10,
+      "input_bits": "00a72f03",
+      "a": "5ee00002",
+      "b": "5ee00001"
+     }
+    }
+   }
+  },
+  "native": {
+   "path": "/home/mattmireles/.local/share/qween-p124/run/native/native.safe_msl30.out.u32le.bin",
+   "output_sha256": "c4c5d1b6e145badc9cfa4c63b06797dd5e63dc924cf5e1893a985741a7d0f897",
+   "distance_from_exact_nearest_even": {
+    "0": 8366
+   }
+  },
+  "layer_pairs": {
+   "shim_precise__direct_opencl": {
+    "differ_primary": 0,
+    "differ_specials": 0,
+    "first": null
+   },
+   "shim_precise__glsl_inversesqrt": {
+    "differ_primary": 0,
+    "differ_specials": 0,
+    "first": null
+   },
+   "direct_opencl__glsl_inversesqrt": {
+    "differ_primary": 0,
+    "differ_specials": 0,
+    "first": null
+   }
+  },
+  "status": "characterized; no acceptance verdict declared"
+ }
+}
